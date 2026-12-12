@@ -20,22 +20,24 @@ export default function ProjectsPage() {
       </div>
 
       <ol className="flex flex-col gap-6">
-        {projects.map((item, i) => (
-          <ProjectCard
-            key={item.id}
-            index={i}
-            title={item.title}
-            tagline={item.tagline}
-            description={item.description}
-            tags={item.tags}
-            link={item.link}
-            status={item.status}
-            github={item.github}
-            image={item.image}
-            slug={item.slug}
-            video={item.video}
-          />
-        ))}
+        {projects
+          .filter((item) => !item.draft)
+          .map((item, i) => (
+            <ProjectCard
+              key={item.id}
+              index={i}
+              title={item.title}
+              tagline={item.tagline}
+              description={item.description}
+              tags={item.tags}
+              link={item.link}
+              status={item.status}
+              github={item.github}
+              image={item.image}
+              slug={item.slug}
+              video={item.video}
+            />
+          ))}
       </ol>
     </>
   );

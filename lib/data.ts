@@ -11,6 +11,9 @@ export interface Project {
   video?: string;
   /** One line on what it actually does — the ↳ line under the title. */
   tagline?: string;
+  /** Built but not ready to show: excluded from every listing and the
+   *  detail page 404s, even if linked to directly. */
+  draft?: boolean;
 }
 
 /** Tags double as ICON_REGISTRY keys, so they can't be renamed. This maps the
@@ -77,6 +80,17 @@ export const projects: Project[] = [
     github: "https://github.com/tan-oi/flowdoc",
     image: "https://ik.imagekit.io/wqcnxo6ayi/flowdocs.png",
     video: "https://www.youtube.com/watch?v=EyPwyjhCJvY",
+    status: "completed",
+  },
+  {
+    id: "7",
+    title: "TinySearch",
+    tagline: "bm25f, embeddings, and rrf fusion — no libraries, no vector db",
+    description:
+      "A hybrid search engine built entirely from scratch over ~1,000 IMDb movies — lexical BM25F, semantic embeddings, and a weighted RRF fusion layer, with a lane toggle to compare all three side by side.",
+    tags: ["TypeScript", "Node.js", "Transformers.js"],
+    link: "https://search.tanaybuild.dev/",
+    github: "https://github.com/tan-oi/tinysearch",
     status: "completed",
   },
   {
@@ -153,7 +167,7 @@ export const experiences: Experience[] = [
     description:
       "Owned the exports system. Built a raster PDF export for pixel-perfect output, rebuilt the old vector one, and added an image-optimization layer underneath it.",
     note: "first experience, had v fun working with the best team :)",
-    tags: ["TypeScript", "React", "next"],
+    // tags: ["TypeScript", "React", ""],
     slug: "chronicle",
     image: "/chronicle.png",
   },

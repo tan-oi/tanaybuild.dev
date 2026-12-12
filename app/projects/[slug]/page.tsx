@@ -14,8 +14,13 @@ import { notFound } from "next/navigation";
 import { Prose } from "@/components/prose";
 
 export async function generateStaticParams() {
+  const draftSlugs = new Set(
+    projects.filter((p) => p.draft).map((p) => p.slug),
+  );
   const all = getAllProjects();
-  return all.map((project) => ({ slug: project.slug }));
+  return all
+    .filter((project) => !draftSlugs.has(project.slug))
+    .map((project) => ({ slug: project.slug }));
 }
 
 const components = { Cpu, Zap, Layout, Layers, ArrowRight, GitBranch, Map };
@@ -36,6 +41,7 @@ export default async function ProjectPage({
   if (!project) notFound();
 
   const meta = projects.find((p) => p.slug === slug);
+  if (meta?.draft) notFound();
 
   const links = [
     meta?.link && { label: "Live", href: meta.link },

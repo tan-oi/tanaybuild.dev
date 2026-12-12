@@ -1,0 +1,52 @@
+---
+title: "TinySearch - Hybrid Search Engine From Scratch"
+description: "A hybrid search engine — BM25F, semantic embeddings, and RRF fusion — built from scratch over ~1,000 movies, no search libraries or vector database."
+tech: ["TypeScript", "Node.js", "Transformers.js"]
+---
+
+# TinySearch
+
+I got curious about how search actually ranks things after watching a video on BM25, and instead of reading the paper first I just tried to build a scoring function that felt right — term frequency, some notion of rarity, a length penalty. It mostly worked. I only found out afterward that I'd reinvented most of BM25 by hand. That's roughly how this whole project went: build first, name the theory after.
+
+TinySearch indexes about 1,000 highly-rated IMDb movies (pulled via OMDb) and searches them three ways — lexical, semantic, and a fused hybrid of both — with no external search library and no vector database. Everything runs in plain TypeScript.
+
+## Lexical lane: BM25F
+
+The base is standard BM25 — term frequency, IDF, document-length normalization — extended to BM25F so different fields count differently:
+
+- Title ×4
+- Director ×3
+- Cast ×2
+- Genre ×2
+- Overview ×1
+
+A title match should outweigh the same word buried in a plot summary, and BM25F is the standard way to say that without hand-tuning scores per query.
+
+Two smaller pieces sit on top of the base scorer:
+
+- **Minimum-should-match** — multi-word queries need roughly 60% word coverage to count as a match, so a three-word query doesn't return documents that only share one common word with it.
+- **Phonetic fallback** — if the exact-token search comes up empty, a Double Metaphone pass catches typos and misspellings (`djikstra`-style errors) before giving up.
+
+Once built, the index gets frozen into typed arrays — `Uint32Array` for doc IDs, `Uint16Array` for term frequencies — with offset maps into them instead of one object per posting. Loading a frozen index is close to instant, and it's dramatically lighter in memory than the same postings lists as plain JS objects.
+
+## Semantic lane: local embeddings
+
+Titles and plot summaries get embedded with `gte-small` (384 dimensions, mean-pooled, normalized) via Transformers.js, running locally — no API calls at query time. Vectors are precomputed once and cached, and a search is just a brute-force dot product against every cached vector, which is fine at this corpus size: brute force is the honest baseline, and there was no reason to reach for an ANN index like HNSW before actually needing one.
+
+## Fusion: weighted RRF
+
+The two lanes don't share a comparable score, so combining them isn't a matter of averaging numbers — a BM25 score and a cosine similarity aren't on the same scale, and normalizing them against each other is its own can of worms. Reciprocal Rank Fusion sidesteps that entirely by fusing on **rank**, not raw score:
+
+```
+score(doc) = Σ  weight_lane / (K + rank_lane(doc))
+```
+
+with `K = 60`. A document that shows up near the top of both lanes wins; a document that only one lane likes gets pulled down by the other. Per-lane weighting is a multiplier on top, so lexical and semantic can be leaned on unevenly without touching the fusion math itself.
+
+## The demo
+
+The UI exposes all three lanes side by side with a toggle — Hybrid, Lexical, Semantic — so a query like "movies about AI uprising" makes the difference between lexical and semantic search obvious: the lexical lane needs the words, the semantic lane just needs the meaning.
+
+## What's not in here yet
+
+Brute-force cosine search is fine for ~1,000 documents and would stop being fine well before a much larger corpus. The honest next step is HNSW for approximate nearest-neighbor search at scale — deliberately left out of this version rather than half-built.

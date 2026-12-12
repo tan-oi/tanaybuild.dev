@@ -3,7 +3,9 @@ import { ProjectCard } from "./project-card";
 import Link from "next/link";
 
 export default function ProjectSection() {
-  const featured = projects.filter((p) => p.status !== "inactive").slice(0, 2);
+  const featured = projects
+    .filter((p) => p.status !== "inactive" && !p.draft)
+    .slice(0, 3);
   if (featured.length === 0) return null;
 
   return (
