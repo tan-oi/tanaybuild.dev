@@ -1,128 +1,146 @@
 ---
-title: "Flowdocs - AI-Native Reactive Document Editor"
-description: "A living document editor where AI blocks automatically update when context changes—like a spreadsheet for rich text"
-tech: ["Next.js", "React 19", "TipTap", "Zustand", "Gemini AI", "PostgreSQL"]
+title: "Flowdocs"
+description: "A document editor where blocks keep themselves in sync as the data changes, like spreadsheet cells for rich text"
+tech: ["Next.js", "React 19", "TipTap", "Mastra", "OpenRouter", "Dexie (IndexedDB)", "visx", "shadcn/ui"]
 
 image: "/flowdocs.png"
 ---
 
-# From Static to Reactive: Rethinking AI Writing
+# Documents That Stay Up to Date
 
-_Last updated: November 29, 2025_
+_Last updated: December 10, 2026_
 
-How the "stale context" problem in AI editors led me to build a document system where text blocks behave like spreadsheet cells.
-
----
-
-## The Spark
-
-It started with a frustration I couldn't shake.
-
-I was using AI writing tools Claude, ChatGPT, Gemini, Notion AI and they all had the same fundamental problem: **once the AI generates text, it's dead.** You edit the paragraph before it, change the context completely, and the AI-generated analysis below becomes irrelevant. You have to manually regenerate everything.
-
-**It felt wrong.** If AI is supposed to understand context, why doesn't it _stay_ in sync with the document as it evolves?
-
-I wanted a document editor where AI blocks were **alive**—where they could "watch" other parts of the document and automatically update when their source context changed. Like a spreadsheet, but for rich text.
-
-When I saw a tweet from [Vercel's CEO](https://x.com/rauchg/status/1929395392224924106?s=20) about reactive documents, it clicked
-. The idea wasn't just interesting, it was **the future of AI writing.** The scope for features was immense: charts that update based on text, summaries that regenerate when content changes, analyses that stay fresh as the document evolves.
-
-**I built Flowdocs to solve this.**
+What if a paragraph worked like a spreadsheet cell?
 
 ---
 
-## The Vision
+## The Problem
 
-**Documents that Think.**
+Documents repeat themselves. A summary restates the numbers above it. A total adds them up. A chart draws them.
 
-I wanted to build an editor where:
+Change one number and nothing else moves. The total still says the old figure. The summary still quotes it. The chart still draws the old bars. None of them tell you they're stale. You find out by reading, and then you fix each one by hand.
 
-1. **AI blocks subscribe to context** - Text and chart blocks can depend on other sections
-2. **Automatic re-evaluation** - When you edit the source, dependent blocks update themselves
-3. **Non-destructive suggestions** - AI edits appear as suggestions (like Google Docs), not replacements
-4. **Fluid typing experience** - 60fps editing even while complex AI tasks run in the background
+Text is dead the moment it's written. It can't see the rest of the document.
 
-### The Stack
+---
 
-**Next.js ** • **React 19** • **TipTap ** • **Zustand** • **Google Gemini** • **PostgreSQL** • **Better-Auth**
+## The Idea
+
+Spreadsheets fixed this decades ago. A cell knows which cells it reads, so changing one updates everything downstream.
+
+I wanted that for prose. When I saw [Guillermo Rauch's tweet on reactive documents](https://x.com/rauchg/status/1929395392224924106?s=20), it clicked, and I started building.
+
+A reactive block carries an instruction and reads other blocks. When those blocks change, the model writes the block again.
+
+---
+
+## One Example
+
+A paragraph reads: flights ₹18,000, hotel ₹24,000, food ₹9,000.
+
+A block instructed "Total trip cost" shows ₹51,000. Under it, a block instructed "Am I under my ₹50,000 budget?" reads: "Over by ₹1,000. Cut the hotel or the food."
+
+Change the hotel to ₹20,000. Both blocks rewrite themselves. The total becomes ₹47,000, and the verdict flips: "Under by ₹3,000, with room for a day trip."
+
+A donut chart reading the same paragraph redraws its three slices.
+
+You didn't ask for anything. The document just stayed true.
+
+---
+
+## What You Can Do
+
+- Reactive text and charts. Blocks that write themselves from other blocks.
+- See what a block reads. Get a warning when one of its sources is deleted.
+- Ask AI. One prompt writes, rewrites or deletes blocks anywhere in the document, and every change arrives as a suggestion you accept or reject.
+- Bar, line and donut charts. They animate to the new values instead of redrawing from zero.
 
 ---
 
 ## Engineering Highlights
 
-### 1. The Reactive Engine (LLM Orchestrator)
+### 1. Agents Make Mistakes
 
-This is the core innovation. Integrating AI into a text editor usually feels "bolted on", you generate text once, and it's static. Keeping AI outputs in sync with changing document context is _hard_.
+An agent can edit the wrong block. It can get a number wrong. It can make a stupid edit: a chart above the text that introduces it, a paragraph that says the same thing twice, a change it forgot halfway.
 
-**The Solution:**
-I built a client-side orchestration engine that runs alongside the TipTap editor instance.
+In a chat, a bad answer is just a bad answer. In your document, it is damage. So the question was never _"can the agent edit the document?"_ It was **"how do we stop a bad edit from reaching you?"**
 
-- **Dependency tracker**: The orchestrator tracks "dependency scopes" for custom nodes, which blocks depend on which sections of the document
-- **Smart Re-evaluation**: Uses content hashing to detect when significant changes occur in a scope, triggering re-generation only when necessary
-- **Debouncing & Queuing**: Manages a queue of update requests to prevent API thrashing and race conditions
-- _Result:_ The UI remains responsive while the AI works in the background. No stuttering, no blocking—just smooth, reactive updates.
+The answer: **nothing the agent does is trusted. Everything is verified.**
 
-### 2. Custom "Smart" Nodes (ProseMirror Extensions)
+**Every edit is checked before it happens.** The agent never touches your document. It works on a copy, where every block has a short id: `b1` for a normal block, `r1` for a reactive one, `n1` for a block it added. Every tool call is checked against that copy. If the agent tries to edit a block that doesn't exist, rewrite a list or rewrite a chart, the edit is refused, and the agent gets an error it can read:
 
-Instead of treating the document as a giant string of HTML, I created custom ProseMirror/TipTap nodes that are React components rendered inside the editor.
+> `b4 is a bulletList. Only paragraphs and headings can be rewritten.`
 
-**The Implementation:**
+It fixes the call and tries again. You see _"Found a mistake, fixing it"_ while it happens.
 
-- **TextNode & ChartNode**: These aren't just HTML—they hold their own state (loading status, error states, prompt configuration)
-- **Communication Layer**: Nodes communicate back to the orchestrator, requesting re-generation when their dependencies change
-- **Data Visualization**: The ChartNode takes raw JSON data generated by the LLM and renders interactive charts (Bar, Pie) on the fly using Recharts
-- _Result:_ The editor becomes a canvas for intelligent, self-updating components rather than just static text.
+**When the agent edits, numbers come from a calculator.** Models are bad at math, and confident about it. So when Ask AI works out a total, a difference or an average, it uses a calculator tool, not its own head.
 
-### 3. Non-Destructive "Suggested Edits" (Diff Extension)
+**The agent reads its own work before it answers.** After more than one edit, it reads the whole copy again, with every change marked:
 
-The biggest UX challenge: how do you show AI changes without destroying the user's work?
+```
+[b1] (paragraph) Flights ₹18,000, hotel ₹24,000, food ₹9,000.
+[n1] (paragraph, new) The trip costs ₹51,000, which is ₹1,000 over the ₹50,000 budget.
+[n2] (chart, new) {"type":"donut","rows":[...]}
+[b2] (paragraph, rewritten) ...
+```
 
-**The Approach:**
-I wrote a custom extension using ProseMirror Decorations.
+It checks the result as a whole and fixes anything wrong or out of order. This catches the stupid edits that each look fine alone.
 
-- Instead of overwriting text, it overlays AI suggestions visually on top of the existing content
-- Users get a "Google Docs Suggestion Mode" experience—Accept or Reject changes granularly
-- The document history remains clean, with AI generations tracked separately
-- _Result:_ Users maintain full control. The AI suggests, but never overwrites.
+If the agent runs out of steps halfway, you get an honest error, not half an edit.
 
-### 4. High-Performance Syncing
+### 2. Knowing What Is Stale
 
-Managing state across the editor, orchestrator, and database without killing performance was crucial.
+Every AI call costs money and time. Regenerate on every keystroke and the document is slow and expensive. Regenerate too rarely and it feels broken.
 
-**The Solution:**
+So each reactive block remembers a hash, a short fingerprint, of the exact text it was last written from. After you stop typing, the document saves, and the engine compares each source's text with that fingerprint. Only blocks whose sources really changed get regenerated. Fix a typo in an unrelated paragraph and nothing happens. Change a number and only the blocks that read it update.
 
-- **Optimistic UI**: Interface updates immediately while data syncs in the background
-- **Debounced Saves**: Custom hook that auto-saves only after the user pauses typing
-- **Decoupled AI State**: AI generation state is separate from document history, allowing non-blocking updates
-- _Result:_ Fluid 60fps typing experience even while complex AI tasks run in the background.
+### 3. Chains Without Loops
+
+A reactive block can read another reactive block. A total feeds a recommendation, and a recommendation feeds a chart. Change one number and the whole chain has to update, in order, without updating forever.
+
+Two rules make this work:
+
+- **A block reacts to output, not activity.** If the total is regenerated but its text comes out the same, the recommendation below it does nothing.
+- **Writing a result is a normal edit.** It goes through the same save as your typing. On the next check every fingerprint matches, so the engine stops. That is the only loop guard it needs.
+
+Cycles can't happen at all. A block picks its sources once, when it is created, and at that moment nothing reads it yet. So no block can end up reading something that reads it.
+
+### 4. Charts That Don't Jump Around
+
+When the numbers change, a model likes to redraw the chart its own way. A donut comes back as a bar chart. "Hotel" becomes "Accommodation". The order of the slices changes. Each answer is fine alone, but the chart in your document jumps every time it updates.
+
+So on a refresh, the old chart is the template. The model must keep the same type, the same labels and the same order. It only changes a number when the source changed that number. It only adds a slice for an item the source added, and puts it last.
+
+Because the chart keeps its shape, the slices can animate from the old values to the new ones, instead of the whole chart flashing into a new one.
+
+### 5. The Agent Never Overrides You
+
+An agent that guesses and writes straight into your document is fast, until it guesses wrong. Then you have to find what it changed and undo it.
+
+So Ask AI proposes, and you decide.
+
+**It asks before it guesses.** _"Chart the sales"_ can mean units or revenue. When a request is unclear in a way that changes the result, the agent asks one short question first. Your answer is final, so it never asks the same thing twice. Most requests are clear, and then it just does the work.
+
+**It suggests instead of writing.** Every insert, rewrite and delete shows as a suggestion in your document. You accept or reject each one. Nothing changes until you say so.
 
 ---
 
-## Database Architecture
+## Simple by Design
 
-The schema supports both ephemeral and permanent workflows:
+**No accounts.** Documents save in your browser.
 
-- **History Tracking**: The History model links specifically to prompt/content pairs, enabling "undo/redo" flows for AI generations distinct from standard text undo
-- **Rate Limiting**: Native `UserDailyLimit` tracking to manage AI API costs per user tier
+**Your own key.** You add an OpenRouter key and pick a model. The key is stored in your browser, passed through to OpenRouter with each request, and never stored on the server.
 
----
-
-## What I Learned
-
-The hardest part of building wasn't the AI integration, it was ensuring that the context is interpreted smartly, always kept in loop, and that we it was reactive enough to not give a feel of stale behavior at the same time not getting updated on every word that got added, so as to give user the feel of smartness as well as keepig the costs low
-
-I also learned that **constraint breeds creativity**. By limiting AI blocks to specific dependency scopes rather than "the whole document," I made the system both more performant and more predictable.
+Nothing to sign up for. Open it and start writing.
 
 ---
 
-## Features that can be added
+## What's Next
 
-**Real-time Collaboration** - Since state syncing is already built, adding WebSockets (via Tiptap Collab) is the natural next step.
+**Sync across devices** - documents live in one browser today.
 
-**Vector Search Context (RAG)** - Instead of just "previous paragraph" context, use Retrieval Augmented Generation to let the AI "see" the whole document library.
+**Real-time collaboration** - several people in one reactive document.
 
-**Advanced Chart Types** - Expand beyond Bar/Pie to Line, Scatter, and custom data visualizations.
+**External sources** - connect adapters to outside data, like a spreadsheet, a database or an API. When that data changes, the blocks that read it update too.
 
-**More integrations** - Expand beyond the setup of only textual and charts and get into images and other stuffs.
-
-**Plugin Marketplace** - Allow users to create and share custom reactive node types.
+**More block types** - tables, images, and anything else that can depend on text.
