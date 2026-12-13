@@ -3,7 +3,7 @@ import { SoundToggle } from "../sound";
 import { MarkerLinks, type MarkerLink } from "./marker-links";
 
 /** Bump this by hand when the page content actually changes. */
-const LAST_UPDATED = "July 2026";
+const LAST_UPDATED = "December 2026";
 const RESUME_URL = process.env.NEXT_PUBLIC_RESUME_URL ?? "";
 const CURRENT_LEARNING =
   process.env.NEXT_PUBLIC_CURRENT_LEARNING ?? "Contemplating life decisions";

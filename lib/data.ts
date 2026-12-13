@@ -79,8 +79,8 @@ export const projects: Project[] = [
     ],
     link: "https://flowdocs.tanaybuild.dev",
     github: "https://github.com/tan-oi/flowdocs",
-    image: "https://ik.imagekit.io/wqcnxo6ayi/flowdocs.png",
-    video: "https://www.youtube.com/watch?v=EyPwyjhCJvY",
+    image: "https://ik.imagekit.io/wqcnxo6ayi/image.png",
+    video: "https://youtu.be/1ZuI7BxRHs4",
     status: "completed",
   },
   {
